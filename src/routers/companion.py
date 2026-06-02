@@ -3,7 +3,7 @@ import json
 import os
 import logging
 from fastapi import APIRouter, UploadFile, File, HTTPException, Request, Depends, status
-from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.responses import HTMLResponse
 from fastapi.concurrency import run_in_threadpool
 from sqlalchemy.orm import Session
 import redis
