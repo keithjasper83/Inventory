@@ -10,7 +10,7 @@ import redis
 from rq import Queue
 
 from src.database import get_db
-from src.models import Item, Media, AuditLog, Stock
+from src.models import Item, Media, Stock
 from src.storage import storage
 from src.tasks import process_item_image, create_audit_log
 from src.config import settings
