@@ -9,7 +9,8 @@ Tests bulk resistor counting functionality including:
 """
 
 import pytest
-from unittest.mock import Mock, AsyncMock, patch
+import io
+from unittest.mock import Mock, AsyncMock, patch, MagicMock
 from src.routers.counting import _create_resistor_item
 from src.tasks import validate_ai_output, create_audit_log
 
@@ -308,6 +309,29 @@ class TestIntegration:
         """Test multiple users counting simultaneously."""
         # Should handle concurrent sessions without conflicts
         pass
+
+
+def test_analyze_resistors_value_error(client):
+    """Test that analyze endpoint falls back to mock data on ValueError."""
+    with patch("src.routers.counting.ai_client") as mock_ai_client:
+        mock_ai_client.count_resistors_bulk = AsyncMock(side_effect=ValueError("Jarvis not configured"))
+
+        with patch("src.routers.counting.storage") as mock_storage:
+            mock_storage.upload_file = MagicMock()
+
+            dummy_file = io.BytesIO(b"dummy image data")
+            dummy_file.name = "test_dummy.jpg"
+
+            response = client.post(
+                "/api/counting-plus/analyze",
+                files={"photo": ("test_dummy.jpg", dummy_file, "image/jpeg")}
+            )
+
+            assert response.status_code == 200
+            data = response.json()
+            assert data["warning"] == "Jarvis not configured - using mock data for testing"
+            assert "resistors" in data
+            assert data["total_count"] == 4
 
 
 if __name__ == "__main__":
