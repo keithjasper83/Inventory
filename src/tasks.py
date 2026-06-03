@@ -162,6 +162,57 @@ def create_audit_log(
     
     return audit
 
+
+import requests
+import uuid
+
+def _handle_scrape_result(db, item, url, scrape_result):
+
+    updated_pending = dict(item.pending_changes or {})
+    updated_pending['source_url'] = url
+
+    downloaded_docs = []
+
+    def save_doc(doc_url, prefix="doc"):
+        try:
+            timeout = settings_manager.get("scrape_timeout", 30)
+            resp = requests.get(doc_url, timeout=timeout)
+            if resp.status_code == 200:
+                key = f"items/{item.id}/docs/{prefix}-{uuid.uuid4()}.pdf"
+                storage.upload_file(io.BytesIO(resp.content), key, "application/pdf", bucket_type="docs")
+
+                media_entry = Media(
+                    item_id=item.id,
+                    type="pdf",
+                    s3_key=key,
+                    metadata_json={"source_url": doc_url}
+                )
+                db.add(media_entry)
+                downloaded_docs.append(key)
+        except Exception as e:
+            logger.error(f"Error downloading {doc_url}: {e}")
+
+    if scrape_result.get('pdf_snapshot'):
+        save_doc(scrape_result['pdf_snapshot'], "snapshot")
+
+    for sheet in scrape_result.get('datasheets', []):
+        save_doc(sheet, "datasheet")
+
+    item.pending_changes = updated_pending
+
+    create_audit_log(
+        db=db,
+        entity_type="Item",
+        entity_id=item.id,
+        action="SUGGEST",
+        changes={"scraped_url": url, "docs": len(downloaded_docs)},
+        source="AI_SCRAPED",
+        confidence=100,
+        commit=False,
+    )
+    db.commit()
+
+
 def scrape_item_task(item_id: int):
     """
     Background task to scrape item information from web sources.
@@ -204,52 +255,7 @@ def scrape_item_task(item_id: int):
         url, scrape_result = asyncio.run(run_scrape())
 
         if scrape_result:
-            # Save scraped URL
-            updated_pending = dict(item.pending_changes or {})
-            updated_pending['source_url'] = url
-
-            import requests
-            downloaded_docs = []
-
-            # Helper to download and save
-            def save_doc(doc_url, prefix="doc"):
-                try:
-                    timeout = settings_manager.get("scrape_timeout", 30)
-                    resp = requests.get(doc_url, timeout=timeout)
-                    if resp.status_code == 200:
-                        import uuid
-                        key = f"items/{item.id}/docs/{prefix}-{uuid.uuid4()}.pdf"
-                        storage.upload_file(io.BytesIO(resp.content), key, "application/pdf", bucket_type="docs")
-
-                        media_entry = Media(
-                            item_id=item.id,
-                            type="pdf",
-                            s3_key=key,
-                            metadata_json={"source_url": doc_url}
-                        )
-                        db.add(media_entry)
-                        downloaded_docs.append(key)
-                except Exception as e:
-                    logger.error(f"Error downloading {doc_url}: {e}")
-
-            if scrape_result.get('pdf_snapshot'):
-                save_doc(scrape_result['pdf_snapshot'], "snapshot")
-
-            for sheet in scrape_result.get('datasheets', []):
-                save_doc(sheet, "datasheet")
-
-            item.pending_changes = updated_pending
-
-            create_audit_log(
-                db=db,
-                entity_type="Item",
-                entity_id=item.id,
-                action="SUGGEST",
-                changes={"scraped_url": url, "docs": len(downloaded_docs)},
-                source="AI_SCRAPED",
-                confidence=100,
-            )
-            db.commit()
+            _handle_scrape_result(db, item, url, scrape_result)
             logger.info(f"Successfully scraped item {item_id} from {url}")
 
     except Exception as e:
@@ -258,6 +264,61 @@ def scrape_item_task(item_id: int):
         raise e
     finally:
         db.close()
+
+
+def _process_ocr_result(db, item, ocr_result):
+    if isinstance(ocr_result, dict) and ocr_result.get('text'):
+        ocr_text = ocr_result['text']
+        ocr_confidence = ocr_result.get('confidence', 0.0)
+
+        changes = {}
+        if item.is_draft and not item.name:
+            changes['name'] = ocr_text[:100]
+            item.name = changes['name']
+            item.slug = item.name.lower().replace(" ", "-")
+
+        pending = dict(item.pending_changes or {})
+        pending['ocr_text'] = ocr_text
+        item.pending_changes = pending
+        changes['ocr_text'] = "pending"
+
+        create_audit_log(
+            db=db,
+            entity_type="Item",
+            entity_id=item.id,
+            action="SUGGEST",
+            changes={"ocr": "pending"},
+            source="AI_GENERATED",
+            confidence=int(ocr_confidence * 100),
+            commit=False,
+        )
+        return ocr_text, ocr_confidence
+    return None, 0.0
+
+def _process_resistor_result(db, item, resistor_result):
+    if isinstance(resistor_result, dict) and resistor_result.get('is_resistor'):
+        confidence = resistor_result.get('confidence', 0.0)
+        resistance = resistor_result.get('resistance')
+        tolerance = resistor_result.get('tolerance')
+
+        pending = dict(item.pending_changes or {})
+        pending['resistance'] = resistance
+        pending['tolerance'] = tolerance
+        item.pending_changes = pending
+
+        source = "AI_SCRAPED" if confidence >= 0.95 else "AI_GENERATED"
+
+        create_audit_log(
+            db=db,
+            entity_type="Item",
+            entity_id=item.id,
+            action="SUGGEST",
+            changes={"resistance": resistance, "tolerance": tolerance},
+            source=source,
+            confidence=int(confidence * 100),
+            commit=False,
+        )
+
 
 def generate_thumbnails(image_bytes: bytes, item_id: int, original_filename: str):
     """
@@ -349,62 +410,9 @@ def process_item_image(item_id: int, media_id: int):
         results = asyncio.run(run_ai())
         ocr_result, resistor_result = results
 
-        changes = {}
-        ocr_text = None
-        ocr_confidence = 0.0
+        ocr_text, ocr_confidence = _process_ocr_result(db, item, ocr_result)
 
-        # Process OCR
-        if isinstance(ocr_result, dict) and ocr_result.get('text'):
-             ocr_text = ocr_result['text']
-             ocr_confidence = ocr_result.get('confidence', 0.0)
-
-             # If item is draft and has no name, use OCR text
-             if item.is_draft and not item.name:
-                 changes['name'] = ocr_text[:100] # Truncate
-                 item.name = changes['name']
-                 item.slug = item.name.lower().replace(" ", "-") # Update slug
-
-             # Store full OCR in pending_changes
-             pending = dict(item.pending_changes or {})
-             pending['ocr_text'] = ocr_text
-             item.pending_changes = pending
-             changes['ocr_text'] = "pending"
-
-             # Audit
-             create_audit_log(
-                db=db,
-                entity_type="Item",
-                entity_id=item.id,
-                action="SUGGEST",
-                changes={"ocr": "pending"},
-                source="AI_GENERATED",
-                confidence=int(ocr_confidence * 100),
-                commit=False,
-             )
-
-        # Process Resistor
-        if isinstance(resistor_result, dict) and resistor_result.get('is_resistor'):
-            confidence = resistor_result.get('confidence', 0.0)
-            resistance = resistor_result.get('resistance')
-            tolerance = resistor_result.get('tolerance')
-
-            pending = dict(item.pending_changes or {})
-            pending['resistance'] = resistance
-            pending['tolerance'] = tolerance
-            item.pending_changes = pending
-
-            source = "AI_SCRAPED" if confidence >= 0.95 else "AI_GENERATED"
-
-            create_audit_log(
-                db=db,
-                entity_type="Item",
-                entity_id=item.id,
-                action="SUGGEST",
-                changes={"resistance": resistance, "tolerance": tolerance},
-                source=source,
-                confidence=int(confidence * 100),
-                commit=False,
-            )
+        _process_resistor_result(db, item, resistor_result)
 
         db.commit()
 
@@ -422,56 +430,7 @@ def process_item_image(item_id: int, media_id: int):
             url, scrape_result = asyncio.run(run_scrape())
 
             if scrape_result:
-                # Save scraped URL
-                pending = dict(item.pending_changes or {})
-                pending['source_url'] = url
-
-                # Handle Datasheets/PDFs
-                # Assuming scrape_result structure: {'datasheets': ['url1'], 'pdf_snapshot': 'url2'}
-                import requests
-
-                downloaded_docs = []
-
-                # Helper to download and save
-                def save_doc(doc_url, prefix="doc"):
-                    try:
-                        timeout = settings_manager.get("scrape_timeout", 30)
-                        resp = requests.get(doc_url, timeout=timeout)
-                        if resp.status_code == 200:
-                            import uuid
-                            key = f"items/{item.id}/docs/{prefix}-{uuid.uuid4()}.pdf"
-                            storage.upload_file(io.BytesIO(resp.content), key, "application/pdf", bucket_type="docs")
-
-                            media_entry = Media(
-                                item_id=item.id,
-                                type="pdf",
-                                s3_key=key,
-                                metadata_json={"source_url": doc_url}
-                            )
-                            db.add(media_entry)
-                            downloaded_docs.append(key)
-                    except Exception as e:
-                        logger.error(f"Error downloading {doc_url}: {e}")
-
-                if scrape_result.get('pdf_snapshot'):
-                    save_doc(scrape_result['pdf_snapshot'], "snapshot")
-
-                for sheet in scrape_result.get('datasheets', []):
-                    save_doc(sheet, "datasheet")
-
-                item.pending_changes = pending
-
-                create_audit_log(
-                    db=db,
-                    entity_type="Item",
-                    entity_id=item.id,
-                    action="SUGGEST",
-                    changes={"scraped_url": url, "docs": len(downloaded_docs)},
-                    source="AI_SCRAPED",
-                    confidence=100,
-                    commit=False,
-                )
-                db.commit()
+                _handle_scrape_result(db, item, url, scrape_result)
 
     except Exception as e:
         logger.error(f"Error processing item image: {e}")
