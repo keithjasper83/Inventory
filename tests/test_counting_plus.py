@@ -1,3 +1,4 @@
+import asyncio
 """
 Unit tests for Counting+ feature.
 
@@ -9,8 +10,8 @@ Tests bulk resistor counting functionality including:
 """
 
 import pytest
-from unittest.mock import Mock, AsyncMock, patch
-from src.routers.counting import _create_resistor_item
+from unittest.mock import Mock, AsyncMock, patch, MagicMock
+from src.routers.counting import _create_resistor_item, batch_create_resistors
 from src.tasks import validate_ai_output, create_audit_log
 
 
@@ -249,6 +250,59 @@ class TestErrorHandling:
         # This would be caught at the API level
         location_id = None
         assert location_id is None  # Should raise 400 error in API
+
+
+
+    def test_fallback_individual_creation_failure(self):
+        """Test that fallback to individual creation properly records failed items."""
+        # Setup mocks
+        db_mock = MagicMock()
+
+        user_mock = MagicMock()
+        user_mock.id = 1
+
+        # Mock resistors for "unknown" category which goes through the bulk fallback path
+        class MockRequest:
+            async def json(self):
+                return {
+                    "resistors": [
+                        {"value": "unknown", "confidence": 0.5},
+                        {"value": "unknown", "confidence": 0.4}
+                    ],
+                    "location_id": 1,
+                    "category_id": 1
+                }
+
+        request_mock = MockRequest()
+
+        # Patch _create_resistor_items_bulk since unknown resistors use this for both bulk and fallback
+        with patch('src.routers.counting._create_resistor_items_bulk') as mock_bulk:
+            # First call fails (the bulk creation)
+            # Second call fails (the fallback individual creation 1)
+            # Third call fails (the fallback individual creation 2)
+            mock_bulk.side_effect = [
+                Exception("Bulk creation failed"),
+                Exception("Individual creation 1 failed"),
+                Exception("Individual creation 2 failed")
+            ]
+
+            # Call the function
+            response = asyncio.run(batch_create_resistors(
+                request=request_mock,
+                db=db_mock,
+                user=user_mock
+            ))
+
+            # We need to parse JSONResponse
+            import json
+            body = json.loads(response.body.decode('utf-8'))
+
+            assert len(body["failed_items"]) == 2
+            assert body["failed_items"][0]["error"] == "Individual creation 1 failed"
+            assert body["failed_items"][0]["value"] == "unknown"
+            assert body["failed_items"][1]["error"] == "Individual creation 2 failed"
+            assert body["failed_items"][1]["value"] == "unknown"
+
 
 
 class TestNameFormatting:
