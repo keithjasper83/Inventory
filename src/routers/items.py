@@ -249,7 +249,7 @@ async def undo_change(id: int, log_id: int, request: Request, db: Session = Depe
 
     for key, value in log.previous_values.items():
         # Check if key is a column or data key
-        if hasattr(item, key) and key not in ['data', 'id', 'created_at']:
+        if key in ['name', 'slug', 'category_id', 'pending_changes', 'is_draft']:
             setattr(item, key, value)
             changes_made[key] = value
         else:
