@@ -94,7 +94,9 @@ async def custom_http_exception_handler(request: Request, exc: StarletteHTTPExce
         intent = await ai_client.resolve_url_intent(path)
 
         if intent and intent.get('action') == 'redirect' and intent.get('confidence', 0) > 0.8:
-            return RedirectResponse(url=intent['url'])
+            url = intent.get('url', '')
+            if url.startswith('/') and not url.startswith('//'):
+                return RedirectResponse(url=url)
 
         # If no resolution, show search/404 page
         return templates.TemplateResponse(

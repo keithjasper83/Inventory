@@ -22,3 +22,25 @@ def test_readiness_check(client):
     response = client.get("/readiness")
     assert response.status_code in [200, 503]
     assert "checks" in response.json()
+
+from unittest.mock import patch, AsyncMock
+
+def test_ai_redirect_vulnerability(client):
+    with patch("src.main.ai_client.resolve_url_intent", new_callable=AsyncMock) as mock_resolve:
+        # 1. Absolute URL should result in 404 (not a redirect)
+        mock_resolve.return_value = {"action": "redirect", "confidence": 0.9, "url": "http://evil.com"}
+        response = client.get("/non-existent-path-1", follow_redirects=False)
+        assert response.status_code == 404
+        assert b"evil.com" not in response.content
+
+        # 2. Protocol-relative URL should result in 404
+        mock_resolve.return_value = {"action": "redirect", "confidence": 0.9, "url": "//evil.com"}
+        response = client.get("/non-existent-path-2", follow_redirects=False)
+        assert response.status_code == 404
+        assert b"evil.com" not in response.content
+
+        # 3. Valid relative URL should result in a redirect
+        mock_resolve.return_value = {"action": "redirect", "confidence": 0.9, "url": "/valid-path"}
+        response = client.get("/non-existent-path-3", follow_redirects=False)
+        assert response.status_code == 307
+        assert response.headers["location"] == "/valid-path"
