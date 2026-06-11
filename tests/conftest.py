@@ -1,5 +1,7 @@
 import os
 os.environ['TEST_MODE'] = '1'
+os.environ.setdefault('SECRET_KEY', 'supersecretkey')
+os.environ.setdefault('ADMIN_PASSWORD', 'admin')
 
 import pytest
 from unittest.mock import MagicMock

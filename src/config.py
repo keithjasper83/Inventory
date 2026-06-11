@@ -4,7 +4,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     # Application
     APP_NAME: str = "Jules Inventory"
-    SECRET_KEY: str = "supersecretkey" # Change in production
+    SECRET_KEY: str # Change in production
     ENVIRONMENT: str = "development"
     TEST_MODE: bool = os.environ.get('TEST_MODE') == '1'
     ADMIN_PASSWORD: str = "admin"
@@ -49,9 +49,6 @@ def validate_production_config():
     Raises ValueError if insecure defaults are detected.
     """
     errors = []
-    
-    if settings.SECRET_KEY == "supersecretkey":
-        errors.append("SECRET_KEY is using default value - must be changed for production")
     
     if "postgres:postgres" in settings.DATABASE_URL:
         errors.append("DATABASE_URL contains default credentials - must be changed for production")
