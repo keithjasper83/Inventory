@@ -29,7 +29,7 @@ if os.environ.get("ENVIRONMENT") == "production" or settings.ENVIRONMENT == "pro
         validate_production_config()
     except ValueError as e:
         import sys
-        print(f"FATAL: Production configuration validation failed:\n{e}", file=sys.stderr)
+        logger.critical(f"FATAL: Production configuration validation failed:\n{e}")
         sys.exit(1)
 
 
