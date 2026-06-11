@@ -44,7 +44,7 @@ This document tracks outstanding tasks, known issues, and improvements needed be
 
 ### Code Quality
 
-- [ ] **Fix inconsistent error handling in scrape_item_task()** (src/tasks.py:179-190)
+- [x] **Fix inconsistent error handling in scrape_item_task()** (src/tasks.py:179-190)
   - Uses `db = next(get_db())` pattern incorrectly
   - Should use `db = SessionLocal()` with try/except/rollback/finally
   - Missing proper rollback on error
@@ -376,7 +376,7 @@ This document tracks outstanding tasks, known issues, and improvements needed be
 ### Issues Remaining (3)
 1. ⚠️ Test failures in audit logging (3 tests)
 2. ⚠️ Test failures in AI validation (5 tests)
-3. ⚠️ Inconsistent error handling in scrape_item_task()
+3. ✅ Inconsistent error handling in scrape_item_task()
 
 ---
 
