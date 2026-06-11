@@ -21,8 +21,8 @@ class Settings(BaseSettings):
 
     # Storage (S3/MinIO)
     S3_ENDPOINT_URL: str = "http://localhost:9000"
-    S3_ACCESS_KEY: str = "minioadmin"
-    S3_SECRET_KEY: str = "minioadmin"
+    S3_ACCESS_KEY: str
+    S3_SECRET_KEY: str
     S3_REGION_NAME: str = "us-east-1"
     BUCKET_MEDIA: str = "inventory-media"
     BUCKET_DOCS: str = "inventory-docs"
@@ -56,11 +56,7 @@ def validate_production_config():
     if "postgres:postgres" in settings.DATABASE_URL:
         errors.append("DATABASE_URL contains default credentials - must be changed for production")
     
-    if settings.S3_ACCESS_KEY == "minioadmin":
-        errors.append("S3_ACCESS_KEY is using default value - must be changed for production")
-    
-    if settings.S3_SECRET_KEY == "minioadmin":
-        errors.append("S3_SECRET_KEY is using default value - must be changed for production")
+
 
     if settings.TEST_MODE:
         errors.append("TEST_MODE is enabled - must be disabled for production")
