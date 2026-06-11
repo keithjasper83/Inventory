@@ -6,7 +6,9 @@ from src.models import Item
 @patch("src.tasks.SessionLocal")
 @patch("src.tasks.storage")
 @patch("src.tasks.ai_client")
-def test_scrape_item_task(mock_ai, mock_storage, mock_session_cls):
+@patch("src.tasks.settings_manager")
+def test_scrape_item_task(mock_settings, mock_ai, mock_storage, mock_session_cls):
+    mock_settings.get.return_value = 30
     # Setup Mock DB
     mock_db = MagicMock()
     mock_session_cls.return_value = mock_db
