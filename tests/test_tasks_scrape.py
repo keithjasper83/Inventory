@@ -3,10 +3,12 @@ from unittest.mock import MagicMock, patch, AsyncMock
 from src.tasks import scrape_item_task
 from src.models import Item
 
+@patch("src.tasks.settings_manager")
 @patch("src.tasks.SessionLocal")
 @patch("src.tasks.storage")
 @patch("src.tasks.ai_client")
-def test_scrape_item_task(mock_ai, mock_storage, mock_session_cls):
+def test_scrape_item_task(mock_ai, mock_storage, mock_session_cls, mock_settings):
+    mock_settings.get.return_value = 30
     # Setup Mock DB
     mock_db = MagicMock()
     mock_session_cls.return_value = mock_db
