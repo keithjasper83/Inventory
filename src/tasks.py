@@ -212,9 +212,10 @@ def scrape_item_task(item_id: int):
             downloaded_docs = []
 
             # Helper to download and save
+            timeout = settings_manager.get("scrape_timeout", 30)
+
             def save_doc(doc_url, prefix="doc"):
                 try:
-                    timeout = settings_manager.get("scrape_timeout", 30)
                     resp = requests.get(doc_url, timeout=timeout)
                     if resp.status_code == 200:
                         import uuid
@@ -433,9 +434,10 @@ def process_item_image(item_id: int, media_id: int):
                 downloaded_docs = []
 
                 # Helper to download and save
+                timeout = settings_manager.get("scrape_timeout", 30)
+
                 def save_doc(doc_url, prefix="doc"):
                     try:
-                        timeout = settings_manager.get("scrape_timeout", 30)
                         resp = requests.get(doc_url, timeout=timeout)
                         if resp.status_code == 200:
                             import uuid
