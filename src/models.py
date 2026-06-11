@@ -9,10 +9,9 @@ from src.config import settings
 
 # Handle TSVECTOR for non-Postgres environments (e.g. tests)
 try:
-    from sqlalchemy.dialects.postgresql import TSVECTOR, JSONB
+    from sqlalchemy.dialects.postgresql import TSVECTOR
 except ImportError:
     TSVECTOR = Text
-    JSONB = JSON
 
 if "sqlite" in settings.DATABASE_URL or os.environ.get("TEST_MODE"):
     TSVECTOR = Text
