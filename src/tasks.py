@@ -253,9 +253,8 @@ def scrape_item_task(item_id: int):
             logger.info(f"Successfully scraped item {item_id} from {url}")
 
     except Exception as e:
-        logger.error(f"Error in scrape_item_task for item {item_id}: {e}")
         db.rollback()
-        raise e
+        logger.exception(f"Error in scrape_item_task for item {item_id}: {e}")
     finally:
         db.close()
 
