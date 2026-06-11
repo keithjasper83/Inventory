@@ -29,11 +29,28 @@ def retry_with_backoff(max_retries=3, initial_backoff=1.0, backoff_multiplier=2.
         backoff_multiplier: Multiplier for backoff time after each retry
     """
     def decorator(func):
+        is_coroutine = asyncio.iscoroutinefunction(func)
+
         @wraps(func)
-        def wrapper(*args, **kwargs):
+        async def async_wrapper(*args, **kwargs):
             backoff = initial_backoff
             last_exception = None
-            
+            for attempt in range(max_retries):
+                try:
+                    return await func(*args, **kwargs)
+                except Exception as e:
+                    last_exception = e
+                    if attempt < max_retries - 1:
+                        await asyncio.sleep(backoff)
+                        backoff *= backoff_multiplier
+                    else:
+                        raise
+            raise last_exception
+
+        @wraps(func)
+        def sync_wrapper(*args, **kwargs):
+            backoff = initial_backoff
+            last_exception = None
             for attempt in range(max_retries):
                 try:
                     return func(*args, **kwargs)
@@ -43,13 +60,11 @@ def retry_with_backoff(max_retries=3, initial_backoff=1.0, backoff_multiplier=2.
                         time.sleep(backoff)
                         backoff *= backoff_multiplier
                     else:
-                        # Final attempt failed, raise the exception
                         raise
-            
-            # Should never reach here, but just in case
             raise last_exception
-        
-        return wrapper
+
+        return async_wrapper if is_coroutine else sync_wrapper
+
     return decorator
 
 def get_db():
