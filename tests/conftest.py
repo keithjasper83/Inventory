@@ -1,5 +1,7 @@
 import os
 os.environ['TEST_MODE'] = '1'
+os.environ['S3_ACCESS_KEY'] = 'test-access-key'
+os.environ['S3_SECRET_KEY'] = 'test-secret-key'
 
 import pytest
 from unittest.mock import MagicMock
