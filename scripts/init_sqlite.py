@@ -1,10 +1,14 @@
 from src.database import engine, Base
 from src.models import *
+import logging
+
+logger = logging.getLogger(__name__)
 
 def init_db():
-    print("Creating tables for SQLite...")
+    logger.info("Creating tables for SQLite...")
     Base.metadata.create_all(bind=engine)
-    print("Tables created.")
+    logger.info("Tables created.")
 
 if __name__ == "__main__":
+    logging.basicConfig(level=logging.INFO)
     init_db()
