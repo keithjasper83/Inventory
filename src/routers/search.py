@@ -36,7 +36,7 @@ async def search_handler(query: str, request: Request, db: Session, user):
     except Exception as e:
         # Fallback for SQLite or error
         logger.warning(f"Search error (falling back to LIKE): {e}")
-        items = db.query(Item).filter(Item.name.ilike(f"%{query}%")).all()
+        items = db.query(Item).filter(Item.name.ilike("%" + query + "%")).all()
 
     # 3. Jarvis Intent Resolver (if ambiguous/no results - for now just UI indication)
     ai_selected = False
