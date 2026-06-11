@@ -31,6 +31,8 @@ q = Queue(connection=redis_conn)
 
 SESSION_TTL = 600  # 10 minutes
 
+DEFAULT_LOCATION_ID_CACHE = None
+
 @router.post("/api/companion/start")
 async def start_companion_session():
     """Starts a new companion session and returns the ID."""
@@ -88,8 +90,12 @@ async def companion_upload(
     # However, create_item in items.py inserts Stock. Let's do the same here to be consistent.
     # If no locations exist, this might fail, but seed data usually exists.
     from src.models import Location
-    default_loc = db.query(Location).first()
-    loc_id = default_loc.id if default_loc else 1 # Fallback, might error if foreign key fails
+    global DEFAULT_LOCATION_ID_CACHE
+    if DEFAULT_LOCATION_ID_CACHE is None:
+        default_loc = db.query(Location).first()
+        DEFAULT_LOCATION_ID_CACHE = default_loc.id if default_loc else 1
+
+    loc_id = DEFAULT_LOCATION_ID_CACHE # Fallback, might error if foreign key fails
 
     stock = Stock(item_id=item.id, location_id=loc_id, quantity=1)
     db.add(stock)
