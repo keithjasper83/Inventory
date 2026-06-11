@@ -1,3 +1,7 @@
+import uuid
+import requests
+
+
 import time
 from typing import Any, Dict, Optional
 from sqlalchemy.orm import Session
@@ -208,7 +212,7 @@ def scrape_item_task(item_id: int):
             updated_pending = dict(item.pending_changes or {})
             updated_pending['source_url'] = url
 
-            import requests
+
             downloaded_docs = []
 
             # Helper to download and save
@@ -217,7 +221,7 @@ def scrape_item_task(item_id: int):
                     timeout = settings_manager.get("scrape_timeout", 30)
                     resp = requests.get(doc_url, timeout=timeout)
                     if resp.status_code == 200:
-                        import uuid
+
                         key = f"items/{item.id}/docs/{prefix}-{uuid.uuid4()}.pdf"
                         storage.upload_file(io.BytesIO(resp.content), key, "application/pdf", bucket_type="docs")
 
@@ -277,7 +281,7 @@ def generate_thumbnails(image_bytes: bytes, item_id: int, original_filename: str
             "thumbnail": (200, 200)
         }
 
-        import uuid
+
         base_name = original_filename.rsplit('/', 1)[-1]
 
         for size_name, dimensions in sizes.items():
@@ -428,7 +432,7 @@ def process_item_image(item_id: int, media_id: int):
 
                 # Handle Datasheets/PDFs
                 # Assuming scrape_result structure: {'datasheets': ['url1'], 'pdf_snapshot': 'url2'}
-                import requests
+
 
                 downloaded_docs = []
 
@@ -438,7 +442,7 @@ def process_item_image(item_id: int, media_id: int):
                         timeout = settings_manager.get("scrape_timeout", 30)
                         resp = requests.get(doc_url, timeout=timeout)
                         if resp.status_code == 200:
-                            import uuid
+
                             key = f"items/{item.id}/docs/{prefix}-{uuid.uuid4()}.pdf"
                             storage.upload_file(io.BytesIO(resp.content), key, "application/pdf", bucket_type="docs")
 
