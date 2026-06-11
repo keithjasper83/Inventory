@@ -4,7 +4,7 @@ Following the repository pattern to separate data access from business logic.
 """
 from typing import Optional, List
 from sqlalchemy.orm import Session
-from sqlalchemy import or_, text
+from sqlalchemy import or_, text, func
 from src.models import Item, Category, Location, Stock, Media, AuditLog
 
 
@@ -25,8 +25,9 @@ class ItemRepository:
     def search_by_text(self, query: str) -> List[Item]:
         """Search items using PostgreSQL FTS."""
         try:
-            search_query = text("search_vector @@ plainto_tsquery('english', :q)")
-            return self.db.query(Item).filter(search_query).params(q=query).all()
+            return self.db.query(Item).filter(
+                Item.search_vector.op("@@")(func.plainto_tsquery("english", query))
+            ).all()
         except Exception:
             # Fallback for SQLite or error
             return self.db.query(Item).filter(Item.name.ilike(f"%{query}%")).all()

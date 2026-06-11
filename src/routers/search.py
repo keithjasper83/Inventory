@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 from sqlalchemy.orm import Session
-from sqlalchemy import text
+from sqlalchemy import text, func
 from src.database import get_db
 from src.models import Item
 from src.dependencies import templates, get_current_user
@@ -31,8 +31,9 @@ async def search_handler(query: str, request: Request, db: Session, user):
     # 2. FTS Search
     try:
         # Using plainto_tsquery or phraseto_tsquery
-        search_query = text("search_vector @@ plainto_tsquery('english', :q)")
-        items = db.query(Item).filter(search_query).params(q=query).all()
+        items = db.query(Item).filter(
+            Item.search_vector.op("@@")(func.plainto_tsquery("english", query))
+        ).all()
     except Exception as e:
         # Fallback for SQLite or error
         logger.warning(f"Search error (falling back to LIKE): {e}")
