@@ -64,6 +64,13 @@ def validate_production_config():
 
     if settings.TEST_MODE:
         errors.append("TEST_MODE is enabled - must be disabled for production")
+
+    if settings.ADMIN_PASSWORD == "admin" or len(settings.ADMIN_PASSWORD) < 8:
+        errors.append("ADMIN_PASSWORD is using default or is too short - must be at least 8 characters for production")
+
+    import sys
+    if "fakeredis" in sys.modules:
+        errors.append("fakeredis module is loaded - silent fallbacks to FakeRedis are strictly forbidden in production")
     
     if errors:
         raise ValueError(
