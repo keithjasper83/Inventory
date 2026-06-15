@@ -1,5 +1,6 @@
 import os
 os.environ['TEST_MODE'] = '1'
+os.environ['SECRET_KEY'] = 'test-secret-key-123'
 
 import pytest
 from unittest.mock import MagicMock
