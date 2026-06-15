@@ -3,7 +3,7 @@ from sqlalchemy.orm import Session
 from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.gzip import GZipMiddleware
 from starlette.middleware.sessions import SessionMiddleware
-from starlette.exceptions import HTTPException as StarletteHTTPException
+from starlette.exceptions import HTTPException
 from fastapi.responses import HTMLResponse, RedirectResponse, JSONResponse
 from fastapi.concurrency import run_in_threadpool
 from contextlib import asynccontextmanager
@@ -83,8 +83,8 @@ async def home(request: Request, user=Depends(get_current_user), db: Session = D
     )
 
 # Catch-all / 404 Handler
-@app.exception_handler(StarletteHTTPException)
-async def custom_http_exception_handler(request: Request, exc: StarletteHTTPException):
+@app.exception_handler(HTTPException)
+async def custom_http_exception_handler(request: Request, exc: HTTPException):
     if exc.status_code == 404:
         # Catch-all URL resolver
         path = request.url.path
